@@ -36,9 +36,6 @@
     <version.deploy.plugin>3.2.0</version.deploy.plugin>
     <version.source.plugin>3.4.0</version.source.plugin>
     <version.site.plugin>3.22.0</version.site.plugin>
-    <version.surefire.plugin>${version.surefire}</version.surefire.plugin>
-    <version.surefire-report.plugin>${version.surefire}</version.surefire-report.plugin>
-    <version.failsafe.plugin>${version.surefire}</version.failsafe.plugin>
     <version.dependency.plugin>3.11.0</version.dependency.plugin>
     <version.smallrye.code.rules.plugin>2</version.smallrye.code.rules.plugin>
     <version.formatter.plugin>2.29.0</version.formatter.plugin>
@@ -229,17 +226,17 @@
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-surefire-plugin</artifactId>
-          <version>${version.surefire.plugin}</version>
+          <version>${version.surefire}</version>
         </plugin>
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-surefire-report-plugin</artifactId>
-          <version>${version.surefire-report.plugin}</version>
+          <version>${version.surefire}</version>
         </plugin>
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-failsafe-plugin</artifactId>
-          <version>${version.failsafe.plugin}</version>
+          <version>${version.surefire}</version>
         </plugin>
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
