@@ -31,33 +31,22 @@ jobs:
           mvn -B -ntp formatter:validate
 
   test-children:
+    needs: build
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       max-parallel: 3
       matrix:
         project:
-        - jandex
-        - smallrye-common
-        - smallrye-config
         - smallrye-mutiny
-        - smallrye-open-api
-        - smallrye-reactive-messaging
         - smallrye-stork
+        - smallrye-reactive-messaging
+        - smallrye-open-api
+        - jandex
+        - smallrye-config
+        - smallrye-common
 
         include:
-          - project: smallrye-config
-            build-script: |
-              mvn -B -ntp install -Djava17.home=${JAVA_HOME_17_X64} -Djava21.home=${JAVA_HOME_21_X64}
-
-          - project: smallrye-common
-            build-script: |
-              mvn -B -ntp install -Djava17.home=${JAVA_HOME_17_X64} -Djava21.home=${JAVA_HOME_21_X64}
-
-          - project: jandex
-            build-script: |
-              mvn -B -ntp install -Djava17.home=${JAVA_HOME_17_X64} -Djava21.home=${JAVA_HOME_21_X64}
-
           - project: smallrye-mutiny
             build-script: |
               mvn -B -ntp install -Pskip-rs-tck -Pskip-rs-operators-tests -Djava17.home=${JAVA_HOME_17_X64} -Djava21.home=${JAVA_HOME_21_X64}
@@ -78,6 +67,18 @@ jobs:
           - project: smallrye-open-api
             build-script: |
               mvn -B -ntp install
+
+          - project: jandex
+            build-script: |
+              mvn -B -ntp install -Djava17.home=${JAVA_HOME_17_X64} -Djava21.home=${JAVA_HOME_21_X64}
+
+          - project: smallrye-config
+            build-script: |
+              mvn -B -ntp install -Djava17.home=${JAVA_HOME_17_X64} -Djava21.home=${JAVA_HOME_21_X64}
+
+          - project: smallrye-common
+            build-script: |
+              mvn -B -ntp install -Djava17.home=${JAVA_HOME_17_X64} -Djava21.home=${JAVA_HOME_21_X64}
 
     name: Test ${{ matrix.project }}
     steps:
