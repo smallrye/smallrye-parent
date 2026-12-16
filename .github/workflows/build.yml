@@ -12,110 +12,91 @@ on:
       - 'README*'
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
     name: build
 
     steps:
-      - uses: actions/checkout@v7
-        name: checkout
-        with:
-          path: smallrye-parent
+      - name: Install SmallRye Parent
+        uses: $/.github/actions/install-smallrye-parent
 
-      - uses: actions/setup-java@v6
-        name: set up jdk versions
-        with:
-          distribution: temurin
-          architecture: x64
-          java-version: |
-            17
-            21
-            25
-
-      - name: Maven
+      - name: Validate
+        working-directory: smallrye-parent
         run: |
-          cd smallrye-parent
-          mvn -B -ntp formatter:validate install
+          mvn -B -ntp formatter:validate
+
+  test-children:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        project:
+        - jandex
+        - smallrye-common
+        - smallrye-config
+        - smallrye-mutiny
+        - smallrye-open-api
+        - smallrye-reactive-messaging
+        - smallrye-stork
+
+        include:
+          - project: smallrye-config
+            build-script: |
+              mvn -B -ntp install -Djava17.home=${JAVA_HOME_17_X64} -Djava21.home=${JAVA_HOME_21_X64}
+
+          - project: smallrye-common
+            build-script: |
+              mvn -B -ntp install -Djava17.home=${JAVA_HOME_17_X64} -Djava21.home=${JAVA_HOME_21_X64}
+
+          - project: jandex
+            build-script: |
+              mvn -B -ntp install -Djava17.home=${JAVA_HOME_17_X64} -Djava21.home=${JAVA_HOME_21_X64}
+
+          - project: smallrye-mutiny
+            build-script: |
+              mvn -B -ntp install -Pskip-rs-tck -Pskip-rs-operators-tests -Djava17.home=${JAVA_HOME_17_X64} -Djava21.home=${JAVA_HOME_21_X64}
+
+          - project: smallrye-stork
+            pre-script: |
+              # install the BOM first so update-parent does not fail
+              mvn -B -ntp install -pl bom -DskipTests
+            build-script: |
+              JAVA_HOME="${JAVA_HOME_21_X64}" mvn -B -ntp install
+
+          - project: smallrye-reactive-messaging
+            build-script: |
+              mvn -B -ntp install -DskipTests
+              # only test a subset because it takes a long time
+              mvn -B -ntp install -pl api,smallrye-reactive-messaging-jms,smallrye-reactive-messaging-amqp -Djava17.home=${JAVA_HOME_17_X64} -Djava21.home=${JAVA_HOME_21_X64}
+
+          - project: smallrye-open-api
+            build-script: |
+              mvn -B -ntp install
+
+    name: Test ${{ matrix.project }}
+    steps:
+      - name: Install SmallRye Parent
+        uses: $/.github/actions/install-smallrye-parent
 
       - uses: actions/checkout@v7
-        name: checkout smallrye-config
+        name: checkout ${{ matrix.project }}
         with:
-          repository: smallrye/smallrye-config
-          path: smallrye-config
+          repository: smallrye/${{ matrix.project }}
+          path: ${{ matrix.project }}
 
-      - name: test with smallrye-config
+      - name: test with ${{ matrix.project }}
+        working-directory: ${{ matrix.project }}
+        env:
+          JAVA_HOME_17_X64: ${{env.JAVA_HOME_17_X64}}
+          JAVA_HOME_21_X64: ${{env.JAVA_HOME_21_X64}}
         run: |
-          cd smallrye-config
+          ${{ matrix.pre-script }}
           mvn -B -ntp versions:update-parent -DallowSnapshots=true -N
           git diff pom.xml
-          mvn -B -ntp install -Djava17.home=${{env.JAVA_HOME_17_X64}} -Djava21.home=${{env.JAVA_HOME_21_X64}}
-
-      - uses: actions/checkout@v7
-        name: checkout smallrye-common
-        with:
-          repository: smallrye/smallrye-common
-          path: smallrye-common
-
-      - name: test with smallrye-common
-        run: |
-          cd smallrye-common
-          mvn -B -ntp versions:update-parent -DallowSnapshots=true -N
-          git diff pom.xml
-          mvn -B -ntp install -Djava17.home=${{env.JAVA_HOME_17_X64}} -Djava21.home=${{env.JAVA_HOME_21_X64}}
-
-      - uses: actions/checkout@v7
-        name: checkout jandex
-        with:
-          repository: smallrye/jandex
-          path: jandex
-
-      - name: test with jandex
-        run: |
-          cd jandex
-          mvn -B -ntp versions:update-parent -DallowSnapshots=true -N
-          git diff pom.xml
-          mvn -B -ntp install -Djava17.home=${{env.JAVA_HOME_17_X64}} -Djava21.home=${{env.JAVA_HOME_21_X64}}
-
-      - uses: actions/checkout@v7
-        name: checkout smallrye-mutiny
-        with:
-          repository: smallrye/smallrye-mutiny
-          path: smallrye-mutiny
-
-      - name: test with smallrye-mutiny
-        run: |
-          cd smallrye-mutiny
-          mvn -B -ntp versions:update-parent -DallowSnapshots=true -N
-          git diff pom.xml
-          mvn -B -ntp install -Pskip-rs-tck -Pskip-rs-operators-tests -Djava17.home=${{env.JAVA_HOME_17_X64}} -Djava21.home=${{env.JAVA_HOME_21_X64}}
-
-      - uses: actions/checkout@v7
-        name: checkout smallrye-stork
-        with:
-          repository: smallrye/smallrye-stork
-          path: smallrye-stork
-
-      - name: test with smallrye-stork
-        run: |
-          cd smallrye-stork
-          # install the BOM first so update-parent does not fail
-          mvn -B -ntp install -pl bom -DskipTests
-          mvn -B -ntp versions:update-parent -DallowSnapshots=true -N
-          git diff pom.xml
-          JAVA_HOME="${{env.JAVA_HOME_21_X64}}" mvn -B -ntp install
-
-      - uses: actions/checkout@v7
-        name: checkout smallrye-reactive-messaging
-        with:
-          repository: smallrye/smallrye-reactive-messaging
-          path: smallrye-reactive-messaging
-
-      - name: test with smallrye-reactive-messaging
-        run: |
-          cd smallrye-reactive-messaging
-          mvn -B -ntp versions:update-parent -DallowSnapshots=true -N
-          git diff pom.xml
-          mvn -B -ntp install -DskipTests
-          # only test a subset because it takes a long time
-          mvn -B -ntp install -pl api,smallrye-reactive-messaging-jms,smallrye-reactive-messaging-amqp -Djava17.home=${{env.JAVA_HOME_17_X64}} -Djava21.home=${{env.JAVA_HOME_21_X64}}
+          ${{ matrix.build-script }}
