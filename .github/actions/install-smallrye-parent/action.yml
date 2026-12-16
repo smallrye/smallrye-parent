@@ -1,0 +1,32 @@
+name: Install SmallRye Parent
+description: >-
+  Installs the smallrye-parent to the local Maven Repository
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v7
+      name: checkout
+      with:
+        path: smallrye-parent
+
+    - name: Setup JDK
+      uses: actions/setup-java@v6
+      with:
+        distribution: 'temurin'
+        architecture: x64
+        java-version: |
+          17
+          21
+          25
+        mvn-repositories: |
+          gcs:https://maven-central.storage-download.googleapis.com/maven2/:false
+        mvn-plugin-repositories: |
+          gcs:https://maven-central.storage-download.googleapis.com/maven2/:false
+        mvn-repositories-prioritize-central: false
+
+    - name: Maven
+      shell: bash
+      working-directory: smallrye-parent
+      run: |
+        mvn -B -ntp install
